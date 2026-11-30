@@ -17,7 +17,6 @@ package com.android.quickstep.util;
 
 import static android.app.contextualsearch.ContextualSearchManager.ACTION_LAUNCH_CONTEXTUAL_SEARCH;
 import static android.app.contextualsearch.ContextualSearchManager.ENTRYPOINT_SYSTEM_ACTION;
-import static android.app.contextualsearch.ContextualSearchManager.FEATURE_CONTEXTUAL_SEARCH;
 import static android.view.Display.DEFAULT_DISPLAY;
 
 import static com.android.hardware.input.Flags.enableContextualSearchDesktopEntrypoints;
@@ -106,14 +105,6 @@ public class ContextualSearchStateManager  {
                 com.android.internal.R.string.config_defaultContextualSearchPackageName);
         mSystemUiProxy = systemUiProxy;
         mTopTaskTracker = topTaskTracker;
-
-        if (!context.getPackageManager().hasSystemFeature(FEATURE_CONTEXTUAL_SEARCH)) {
-            // If we had previously registered a SystemAction which is no longer valid, we need to
-            // unregister it here.
-            unregisterSearchScreenSystemAction();
-            // Don't listen for stuff we aren't gonna use.
-            return;
-        }
 
         UI_HELPER_EXECUTOR.execute(this::requestUpdateProperties);
         registerSearchScreenSystemAction();

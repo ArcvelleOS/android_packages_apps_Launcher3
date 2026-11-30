@@ -87,7 +87,9 @@ internal constructor(
     /** @return Array of AssistUtils.INVOCATION_TYPE_* that we want to handle instead of SysUI. */
     fun getSysUiAssistOverrideInvocationTypes(): IntArray {
         val overrideInvocationTypes = com.android.launcher3.util.IntArray()
-        if (context.packageManager.hasSystemFeature(FEATURE_CONTEXTUAL_SEARCH)) {
+        if (contextualSearchManager != null
+            || context.packageManager.hasSystemFeature(FEATURE_CONTEXTUAL_SEARCH)
+        ) {
             overrideInvocationTypes.add(AssistUtils.INVOCATION_TYPE_HOME_BUTTON_LONG_PRESS)
         }
         return overrideInvocationTypes.toArray()
@@ -103,11 +105,6 @@ internal constructor(
         config: ContextualSearchConfig? = null,
     ): Boolean {
         if (invocationType == AssistUtils.INVOCATION_TYPE_HOME_BUTTON_LONG_PRESS) {
-            if (!context.packageManager.hasSystemFeature(FEATURE_CONTEXTUAL_SEARCH)) {
-                // When Contextual Search is disabled, fall back to Assistant.
-                return false
-            }
-
             val success = show(ENTRYPOINT_LONG_PRESS_HOME, config)
             if (success) {
                 val displayId = config?.displayId ?: DEFAULT_DISPLAY
@@ -148,10 +145,7 @@ internal constructor(
      * @return true if availability checks were successful, false otherwise.
      */
     fun runContextualSearchInvocationChecksAndLogFailures(): Boolean {
-        if (
-            contextualSearchManager == null ||
-                !context.packageManager.hasSystemFeature(FEATURE_CONTEXTUAL_SEARCH)
-        ) {
+        if (contextualSearchManager == null) {
             Log.i(TAG, "Contextual Search invocation failed: no ContextualSearchManager")
             statsLogManager.logger().log(LAUNCHER_LAUNCH_ASSISTANT_FAILED_SERVICE_ERROR)
             return false
