@@ -72,9 +72,9 @@ final class SmartspaceView extends LinearLayout {
     SmartspaceView(Context context) {
         super(context);
         setOrientation(VERTICAL);
-        setGravity(Gravity.CENTER_VERTICAL);
+        setGravity(Gravity.TOP);
         int padding = dp(16);
-        setPaddingRelative(padding, 0, padding, 0);
+        setPaddingRelative(padding, dp(8), padding, dp(2));
         mDots = new PageIndicatorDots(context);
         mDots.setPaintColor(Themes.getAttrColor(context, R.attr.workspaceTextColor));
         mDots.setShouldAutoHide(true);
