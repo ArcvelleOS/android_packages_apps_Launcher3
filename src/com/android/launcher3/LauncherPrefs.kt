@@ -87,12 +87,42 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
             item.type == String::class.java -> sp.getString(item.sharedPrefKey, default as? String)
             item.type == Boolean::class.java || item.type == java.lang.Boolean::class.java ->
                 sp.getBoolean(item.sharedPrefKey, default as Boolean)
-            item.type == Int::class.java || item.type == java.lang.Integer::class.java ->
-                sp.getInt(item.sharedPrefKey, default as Int)
-            item.type == Float::class.java || item.type == java.lang.Float::class.java ->
-                sp.getFloat(item.sharedPrefKey, default as Float)
-            item.type == Long::class.java || item.type == java.lang.Long::class.java ->
-                sp.getLong(item.sharedPrefKey, default as Long)
+            item.type == Int::class.java || item.type == java.lang.Integer::class.java -> {
+                try {
+                    sp.getInt(item.sharedPrefKey, default as Int)
+                } catch (_: ClassCastException) {
+                    val raw = sp.all[item.sharedPrefKey]
+                    when (raw) {
+                        is Number -> raw.toInt()
+                        is String -> raw.toIntOrNull() ?: (default as Int)
+                        else -> default as Int
+                    }
+                }
+            }
+            item.type == Float::class.java || item.type == java.lang.Float::class.java -> {
+                try {
+                    sp.getFloat(item.sharedPrefKey, default as Float)
+                } catch (_: ClassCastException) {
+                    val raw = sp.all[item.sharedPrefKey]
+                    when (raw) {
+                        is Number -> raw.toFloat()
+                        is String -> raw.toFloatOrNull() ?: (default as Float)
+                        else -> default as Float
+                    }
+                }
+            }
+            item.type == Long::class.java || item.type == java.lang.Long::class.java -> {
+                try {
+                    sp.getLong(item.sharedPrefKey, default as Long)
+                } catch (_: ClassCastException) {
+                    val raw = sp.all[item.sharedPrefKey]
+                    when (raw) {
+                        is Number -> raw.toLong()
+                        is String -> raw.toLongOrNull() ?: (default as Long)
+                        else -> default as Long
+                    }
+                }
+            }
             Set::class.java.isAssignableFrom(item.type) ->
                 sp.getStringSet(item.sharedPrefKey, default as? Set<String>)
             item.type.isEnum -> {
