@@ -22,6 +22,9 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.util.AttributeSet;
 import android.view.View;
@@ -94,6 +97,7 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
             }
         }
         setBackground(new QsbOuterDrawable(getContext()));
+        updateAiButtonBackground();
         updateIcons();
     }
 
@@ -131,16 +135,28 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
         if (getBackground() instanceof QsbOuterDrawable outer) {
             outer.setFrosted(frosted, opacity);
         }
-        if (mAiModeButton != null && mAiModeButton.getBackground() != null) {
-            mAiModeButton.getBackground().mutate()
-                    .setAlpha(frosted ? QsbOuterDrawable.getFrostedAlpha(opacity) : 255);
-        }
+        updateAiButtonBackground();
     }
 
     private void refreshOuterBackground() {
         if (getBackground() instanceof QsbOuterDrawable outer) {
             outer.updateOpacity();
         }
+        updateAiButtonBackground();
+    }
+
+    private void updateAiButtonBackground() {
+        if (mAiModeButton == null
+                || !(mAiModeButton.getBackground() instanceof RippleDrawable ripple)) {
+            return;
+        }
+        ripple.mutate();
+        if (!(ripple.findDrawableByLayerId(android.R.id.background)
+                instanceof GradientDrawable bg)) {
+            return;
+        }
+        bg.setStroke(0, Color.TRANSPARENT);
+        bg.setColor(getContext().getColor(R.color.materialColorSurfaceBright));
     }
 
     private void updateIcons() {
