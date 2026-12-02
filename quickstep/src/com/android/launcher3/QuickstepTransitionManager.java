@@ -163,6 +163,7 @@ import com.android.quickstep.util.RectFSpringAnim.DefaultSpringConfig;
 import com.android.quickstep.util.RectFSpringAnim.WidgetSpringConfig;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.quickstep.util.CosAppAnimation;
+import com.android.quickstep.util.CosCloseAnimation;
 import com.android.quickstep.util.SurfaceTransaction;
 import com.android.quickstep.util.SurfaceTransaction.SurfaceProperties;
 import com.android.quickstep.util.SurfaceTransactionApplier;
@@ -1799,6 +1800,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 : new DefaultSpringConfig(
                         mLauncher, mDeviceProfile, closingWindowStartRectF, targetRect));
 
+        if (mCosAppAnimations) {
+            anim.addAnimatorListener(new CosCloseAnimation(mLauncher, anim::end));
+        }
+
         // Hook up floating views to the closing window animators.
         // note the coordinate of closingWindowStartRect is based on launcher
         if (floatingIconView != null) {
@@ -1920,6 +1925,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         Point tmpPos = new Point();
         Rect tmpRect = new Rect();
         ValueAnimator closingAnimator = ValueAnimator.ofFloat(0, 1);
+        if (mCosAppAnimations) {
+            closingAnimator.addListener(new CosCloseAnimation(mLauncher, closingAnimator::end));
+        }
         int duration = CLOSING_TRANSITION_DURATION_MS;
         float windowCornerRadius = getWindowCornerRadius(mLauncher);
         float startShadowRadius = areAllSurfacesTranslucent(appSurfaces) ? 0 : mMaxShadowRadius;

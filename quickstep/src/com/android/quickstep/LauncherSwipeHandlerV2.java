@@ -52,6 +52,8 @@ import com.android.launcher3.views.FloatingIconView;
 import com.android.launcher3.views.FloatingView;
 import com.android.launcher3.widget.LauncherAppWidgetHostView;
 import com.android.quickstep.util.ActiveGestureLog;
+import com.android.quickstep.util.CosAppAnimation;
+import com.android.quickstep.util.CosCloseAnimation;
 import com.android.quickstep.util.RectFSpringAnim;
 import com.android.quickstep.util.ScalingWorkspaceRevealAnim;
 import com.android.quickstep.util.TaskViewSimulator;
@@ -435,6 +437,14 @@ public class LauncherSwipeHandlerV2 extends AbsSwipeUpHandler<
     }
 
     private class LauncherHomeAnimationFactory extends HomeAnimationFactory {
+
+        @Override
+        public void setAnimation(RectFSpringAnim anim) {
+            super.setAnimation(anim);
+            if (CosAppAnimation.isEnabled(mContainer)) {
+                anim.addAnimatorListener(new CosCloseAnimation(mContainer, anim::end));
+            }
+        }
 
         /**
          * Returns a view which should be excluded from the Workspace animation, or null if there

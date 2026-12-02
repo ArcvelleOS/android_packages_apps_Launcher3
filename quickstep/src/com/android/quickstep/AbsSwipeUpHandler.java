@@ -1165,6 +1165,7 @@ public abstract class AbsSwipeUpHandler<
         if (!mGestureState.useSyntheticRecentsTransition()) {
             maybeHandleUnfinishedTaskLaunch(reason);
         }
+        if (mHomeFlightLaunch.hasPendingLaunch()) runHomeFlightLaunches();
     }
 
     @UiThread
@@ -2325,7 +2326,8 @@ public abstract class AbsSwipeUpHandler<
                 @Override
                 public void onAnimationEnd(Animator animation) {
                     container.removeEventCallback(EVENT_DESTROYED, destroy);
-                    if (sHomeFlight.get() == AbsSwipeUpHandler.this) sHomeFlight.clear();
+                    if (sHomeFlight.get() == AbsSwipeUpHandler.this
+                            && !mHomeFlightLaunch.hasPendingLaunch()) sHomeFlight.clear();
                     mCosHomeFlight = null;
                 }
             });
@@ -2352,11 +2354,7 @@ public abstract class AbsSwipeUpHandler<
                 || mStateCallback.hasStates(STATE_CURRENT_TASK_FINISHED)
                 || mStateCallback.hasStates(STATE_HANDLER_INVALIDATED)) return false;
         mHomeFlightLaunch.set(launch, onSuperseded);
-        mStateCallback.runOnceAtState(STATE_CURRENT_TASK_FINISHED, () -> MAIN_EXECUTOR.getHandler().post(() -> {
-            if (mParallelRunningAnim != null) mParallelRunningAnim.end();
-            if (sHomeFlight.get() == this) sHomeFlight.clear();
-            mHomeFlightLaunch.execute();
-        }));
+        mStateCallback.runOnceAtState(STATE_CURRENT_TASK_FINISHED, this::runHomeFlightLaunches);
         if (attachHomeFlightSnapshot()) {
             mHomeFlightDetached = true;
             mCosHomeRunner.detachWindow();
@@ -2370,6 +2368,14 @@ public abstract class AbsSwipeUpHandler<
             mCosHomeFlight.end();
         }
         return true;
+    }
+
+    private void runHomeFlightLaunches() {
+        MAIN_EXECUTOR.getHandler().post(() -> {
+            if (mParallelRunningAnim != null) mParallelRunningAnim.end();
+            if (sHomeFlight.get() == this) sHomeFlight.clear();
+            mHomeFlightLaunch.execute();
+        });
     }
 
     private boolean attachHomeFlightSnapshot() {
@@ -2549,6 +2555,7 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void invalidateHandler() {
+        if (sHomeFlight.get() == this && !mHomeFlightLaunch.hasPendingLaunch()) sHomeFlight.clear();
         if (!mContainerInterface.isInLiveTileMode() || mGestureState.getEndTarget() != RECENTS) {
             mInputConsumerProxy.destroy();
             mTaskAnimationManager.setLiveTileCleanUpHandler(null);

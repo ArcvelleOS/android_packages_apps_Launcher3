@@ -50,6 +50,7 @@ import com.android.launcher3.states.StateAnimationConfig.SKIP_OVERVIEW
 import com.android.launcher3.states.StateAnimationConfig.SKIP_SCRIM
 import com.android.launcher3.uioverrides.QuickstepLauncher
 import com.android.quickstep.views.RecentsView
+import com.android.systemui.shared.system.BlurUtils
 
 const val TAG = "ScalingWorkspaceRevealAnim"
 
@@ -178,7 +179,7 @@ class ScalingWorkspaceRevealAnim(
             // Match the Wallpaper depth to the rest of the content.
             depthController = (launcher as? QuickstepLauncher)?.depthController
             transitionConfig.setInterpolator(StateAnimationConfig.ANIM_DEPTH, scaleInterpolator)
-            depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
+            if (blurLayer != null) depthController?.pauseBlursOnWindows(true) // Blurring is handled by the scrim layer.
             depthController?.stateDepth?.value = LauncherState.BACKGROUND_APP.getDepth(launcher)
             depthController?.setStateWithAnimation(
                 LauncherState.NORMAL,
@@ -218,30 +219,32 @@ class ScalingWorkspaceRevealAnim(
         // targeting the current position. Since we can't easily access this, instead we calculate
         // it using the animation of the whole of home.
         // We start by caching the final target position, as this is the base for the transforms.
-        val originalTarget = RectF(windowTargetRect)
+        val originalTarget = windowTargetRect?.let { RectF(it) }
+        val transformed = RectF()
+        val targetMatrix = Matrix()
         animation.addOnFrameListener {
-            val transformed = RectF(originalTarget)
+            if (originalTarget == null) return@addOnFrameListener
+            transformed.set(originalTarget)
 
             // First we scale down using the same pivot as the workspace scale, so we find the
             // correct position AND size.
-            transformed.transform(
-                Matrix().apply {
-                    setScale(workspace.scaleX, workspace.scaleY, workspace.pivotX, workspace.pivotY)
-                }
+            targetMatrix.setScale(
+                workspace.scaleX,
+                workspace.scaleY,
+                workspace.pivotX,
+                workspace.pivotY,
             )
+            transformed.transform(targetMatrix)
             // Then we scale back up around the center of the current position. This is because the
             // icon animation behaves poorly if it is given a target that is smaller than the size
             // of the icon.
-            transformed.transform(
-                Matrix().apply {
-                    setScale(
-                        1 / workspace.scaleX,
-                        1 / workspace.scaleY,
-                        transformed.centerX(),
-                        transformed.centerY(),
-                    )
-                }
+            targetMatrix.setScale(
+                1 / workspace.scaleX,
+                1 / workspace.scaleY,
+                transformed.centerX(),
+                transformed.centerY(),
             )
+            transformed.transform(targetMatrix)
 
             if (transformed != windowTargetRect) {
                 windowTargetRect?.set(transformed)
@@ -323,7 +326,7 @@ class ScalingWorkspaceRevealAnim(
     }
 
     private fun addBlurLayer() {
-        if (!Flags.blurredHomeAnimation()) {
+        if (!Flags.blurredHomeAnimation() || !BlurUtils.supportsBlursOnWindows()) {
             return
         }
         val parent = launcher.dragLayer.viewRootImpl?.surfaceControl ?: return
@@ -336,6 +339,7 @@ class ScalingWorkspaceRevealAnim(
                 .setName("Home to launcher blur layer")
                 .setCallsite("ScalingWorkspaceRevealAnim")
                 .setParent(parent)
+                .setEffectLayer()
                 .setOpaque(false)
                 .setHidden(false)
                 .build()

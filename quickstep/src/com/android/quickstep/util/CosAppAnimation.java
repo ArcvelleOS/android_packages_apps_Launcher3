@@ -68,4 +68,9 @@ public final class CosAppAnimation {
         return Math.max(0.5f, Math.min(1f,
                 (float) (-log / Math.sqrt(Math.PI * Math.PI + log * log))));
     }
+
+    public static float iconFade(float elapsedMs) {
+        float wt = 30f * Math.max(0f, elapsedMs - 17f) / 1000f;
+        return 1f - (1f + wt) * (float) Math.exp(-wt);
+    }
 }
