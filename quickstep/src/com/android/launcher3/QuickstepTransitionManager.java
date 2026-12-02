@@ -645,6 +645,9 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                 @Override
                 public void onAnimationEnd(Animator animation) {
                     launcherContentAnimator.second.run();
+                    if (mCosAppAnimations) {
+                        closeFolderImmediately();
+                    }
                 }
             });
         }
@@ -1065,7 +1068,8 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                     mCropRectCenterY.value = Utilities.mapRange(interpolatedPercent,
                             prop.cropCenterYStart, prop.cropCenterYEnd);
                     mDy.value = Utilities.mapRange(interpolatedPercent, 0, prop.dY);
-                    mIconScaleToFitScreen.value = Utilities.mapRange(interpolatedPercent,
+                    mIconScaleToFitScreen.value = Utilities.mapRange(
+                            getDefaultInterpolator().getInterpolation(percent),
                             prop.initialAppIconScale, prop.finalAppIconScale);
                 }
 
@@ -1914,6 +1918,14 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         return anim;
     }
 
+    private void closeFolderImmediately() {
+        AbstractFloatingView folder = AbstractFloatingView.getAnyView(
+                mLauncher, AbstractFloatingView.TYPE_FOLDER);
+        if (folder != null) {
+            folder.close(false);
+        }
+    }
+
     /**
      * Closing window animator that moves the window down and offscreen.
      */
@@ -1934,10 +1946,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
         closingAnimator.setDuration(duration);
         boolean isFreeform = isFreeformAnimation(appTargets);
         float translateY = isFreeform ? mClosingFreeformWindowTransY : mClosingWindowTransY;
-        float endScale = isFreeform ? 0.95f : 1f;
+        float endScale = isFreeform ? 0.95f : 0.94f;
         Interpolator alphaInterpolator = isFreeform
                 ? clampToDuration(LINEAR, 0, 100, duration)
-                : clampToDuration(LINEAR, 25, 125, duration);
+                : clampToDuration(LINEAR, 40, 200, duration);
         closingAnimator.addUpdateListener(new MultiValueUpdateListener() {
             FloatProp mDy = new FloatProp(0, translateY, DECELERATE_1_7);
             FloatProp mScale = new FloatProp(1f, endScale, DECELERATE_1_7);
@@ -2259,6 +2271,10 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
                             .transferRectToOwnerSurface(t, windowTargetBounds, resolveRectF);
                     break;
                 }
+            }
+
+            if (mCosAppAnimations) {
+                closeFolderImmediately();
             }
 
             BackAnimState bankAnimState = createWallpaperOpenAnimations(

@@ -701,6 +701,13 @@ public abstract class AbsSwipeUpHandler<
                 initAnimFactory.run();
             }
         }
+        if (com.android.quickstep.util.CosAppAnimation.isEnabled(container)) {
+            AbstractFloatingView folder = AbstractFloatingView.getAnyView(
+                    container, AbstractFloatingView.TYPE_FOLDER);
+            if (folder != null) {
+                folder.close(false);
+            }
+        }
         AbstractFloatingView.closeAllOpenViewsExcept(container, mWasLauncherAlreadyVisible,
                 AbstractFloatingView.TYPE_LISTENER);
 
