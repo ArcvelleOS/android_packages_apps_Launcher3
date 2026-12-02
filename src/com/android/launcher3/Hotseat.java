@@ -136,11 +136,13 @@ public class Hotseat extends CellLayout implements Insettable {
     private final StateListener<LauncherState> mStateListener = new StateListener<>() {
         @Override
         public void onStateTransitionStart(LauncherState toState) {
+            updateBlurState();
             invalidate();
         }
 
         @Override
         public void onStateTransitionComplete(LauncherState finalState) {
+            updateBlurState();
             invalidate();
         }
     };
@@ -459,6 +461,36 @@ public class Hotseat extends CellLayout implements Insettable {
     }
 
     @Override
+    protected void onVisibilityChanged(View changedView, int visibility) {
+        super.onVisibilityChanged(changedView, visibility);
+        if (visibility != VISIBLE || !isShown()) {
+            hideHotseatBlur();
+        } else if (mShowHotseatBg) {
+            updateBlurState();
+            invalidate();
+        }
+    }
+
+    @Override
+    public void setAlpha(float alpha) {
+        super.setAlpha(alpha);
+        if (mShowHotseatBg) {
+            if (!canBlurHotseat()) {
+                hideHotseatBlur();
+            } else if (mBackgroundBlurDrawable != null && mBackgroundBlurDrawable.isVisible()) {
+                int blurAlpha = Math.round(255f * getEffectiveBlurAlpha());
+                if (blurAlpha <= 0) {
+                    hideHotseatBlur();
+                } else {
+                    mBackgroundBlurDrawable.setAlpha(blurAlpha);
+                }
+            } else {
+                invalidate();
+            }
+        }
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
         if (hasWindowFocus) {
@@ -509,11 +541,34 @@ public class Hotseat extends CellLayout implements Insettable {
                 || who == mBackgroundTintDrawable;
     }
 
+    private float getEffectiveBlurAlpha() {
+        float viewAlpha = Utilities.boundToRange(getAlpha(), 0f, 1f);
+        float iconAlpha = Utilities.boundToRange(getShortcutsAndWidgets().getAlpha(), 0f, 1f);
+        return viewAlpha * iconAlpha;
+    }
+
+    private boolean isLauncherStateHidingBlur() {
+        if (!(mActivity instanceof Launcher launcher) || launcher.getStateManager() == null) {
+            return false;
+        }
+        if (launcher.getStateManager().isInTransition()) {
+            return false;
+        }
+        LauncherState state = launcher.getStateManager().getState();
+        return state == LauncherState.ALL_APPS
+                || !state.areElementsVisible(launcher.getLauncherUiState(),
+                        LauncherState.HOTSEAT_ICONS);
+    }
+
     private boolean canBlurHotseat() {
-        return mShowHotseatBg && mHotseatBlur && mBlurDepth > 0 && mCrossWindowBlurEnabled
+        return mShowHotseatBg && mHotseatBlur && mBlurDepth > 0
+                && mCrossWindowBlurEnabled
                 && !Utilities.shouldReduceWorkspaceBlurUsage(getContext())
-                && isAttachedToWindow() && isHardwareAccelerated() && isShown()
-                && getWindowVisibility() == VISIBLE;
+                && isAttachedToWindow() && isHardwareAccelerated()
+                && getVisibility() == VISIBLE && isShown()
+                && getWindowVisibility() == VISIBLE
+                && getEffectiveBlurAlpha() > 0f
+                && !isLauncherStateHidingBlur();
     }
 
     private void updateBlurState() {
@@ -553,8 +608,8 @@ public class Hotseat extends CellLayout implements Insettable {
             cornerRadius = Math.min(cornerRadius, mQsb.getHeight() / 2f - getQsbRingPx()
                     + Utilities.dpToPx(BACKGROUND_END_PADDING_DP));
         }
-        boolean drewBlur = false;
-        if (canvas.isHardwareAccelerated() && canBlurHotseat()) {
+        int blurAlpha = Math.round(255f * getEffectiveBlurAlpha());
+        if (canvas.isHardwareAccelerated() && canBlurHotseat() && blurAlpha > 0) {
             if (mBackgroundBlurDrawable == null && getViewRootImpl() != null) {
                 mBackgroundBlurDrawable = getViewRootImpl().createBackgroundBlurDrawable();
                 if (mBackgroundBlurDrawable != null) {
@@ -574,12 +629,11 @@ public class Hotseat extends CellLayout implements Insettable {
                     mBackgroundBlurDrawable.setBlurRadius(mBlurDepth);
                     mLastBlurRadius = mBlurDepth;
                 }
-                mBackgroundBlurDrawable.setAlpha(Math.round(255f * iconAlpha));
+                mBackgroundBlurDrawable.setAlpha(blurAlpha);
                 if (!mBackgroundBlurDrawable.isVisible()) {
                     mBackgroundBlurDrawable.setVisible(true, false);
                 }
                 mBackgroundBlurDrawable.draw(canvas);
-                drewBlur = true;
             }
         } else if (canvas.isHardwareAccelerated()) {
             hideHotseatBlur();
