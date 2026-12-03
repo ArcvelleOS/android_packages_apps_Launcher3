@@ -36,4 +36,6 @@
     <string name="smartspace_stopwatch">Stopwatch</string>
     <string name="smartspace_clock_paused">%1$s · Paused</string>
     <string name="smartspace_event_untitled">Calendar event</string>
+    <string name="at_a_glance_black_title">Black At a Glance text</string>
+    <string name="at_a_glance_black_summary">Use black text and icons on light wallpapers</string>
 </resources>

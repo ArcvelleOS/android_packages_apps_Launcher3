@@ -7,18 +7,21 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.os.PowerManager;
 import android.os.UserManager;
+import android.view.ContextThemeWrapper;
 import android.widget.FrameLayout;
 
 import com.android.launcher3.Launcher;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.LauncherState;
+import com.android.launcher3.R;
 import com.android.launcher3.statemanager.StateManager.StateListener;
 
-/** Lunaris Smartspace hosted by A17's non-persistent workspace model item. */
+/** Smartspace hosted by A17's non-persistent workspace model item. */
 public class AtAGlanceView extends FrameLayout implements
         SharedPreferences.OnSharedPreferenceChangeListener, StateListener<LauncherState> {
     private final Launcher mLauncher;
-    private final SmartspaceView mSmartspace;
+    private SmartspaceView mSmartspace;
+    private boolean mBlackForeground;
     private boolean mResumed;
     private boolean mVisible;
     private boolean mNormalState;
@@ -26,8 +29,23 @@ public class AtAGlanceView extends FrameLayout implements
     public AtAGlanceView(Launcher launcher) {
         super(launcher);
         mLauncher = launcher;
-        mSmartspace = new SmartspaceView(launcher);
+        rebuildView();
+    }
+
+    private void rebuildView() {
+        boolean black = LauncherPrefs.AT_A_GLANCE_BLACK.get(getContext());
+        if (mSmartspace != null && black == mBlackForeground) return;
+        if (mSmartspace != null) {
+            mSmartspace.setActive(false);
+            removeView(mSmartspace);
+        }
+        mBlackForeground = black;
+        Context themed = black
+                ? new ContextThemeWrapper(mLauncher, R.style.AtAGlanceBlack)
+                : mLauncher;
+        mSmartspace = new SmartspaceView(themed);
         addView(mSmartspace, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        updateListening();
     }
 
     private final BroadcastReceiver mScreenReceiver = new BroadcastReceiver() {
@@ -56,7 +74,7 @@ public class AtAGlanceView extends FrameLayout implements
         LauncherPrefs.getPrefs(getContext()).unregisterOnSharedPreferenceChangeListener(this);
         mLauncher.getStateManager().removeStateListener(this);
         getContext().unregisterReceiver(mScreenReceiver);
-        mSmartspace.setActive(false);
+        if (mSmartspace != null) mSmartspace.setActive(false);
         super.onDetachedFromWindow();
     }
 
@@ -64,7 +82,6 @@ public class AtAGlanceView extends FrameLayout implements
     public void onVisibilityAggregated(boolean visible) {
         super.onVisibilityAggregated(visible);
         mVisible = visible;
-        // View's constructor may dispatch visibility before our child is initialized.
         if (mSmartspace != null) updateListening();
     }
 
@@ -82,10 +99,15 @@ public class AtAGlanceView extends FrameLayout implements
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
+        if (key == null || LauncherPrefs.AT_A_GLANCE_BLACK.getSharedPrefKey().equals(key)) {
+            rebuildView();
+        }
         if (key == null || LauncherPrefs.SHOW_SMARTSPACE.getSharedPrefKey().equals(key)) {
             updateListening();
         }
-        if (key == null || key.startsWith("pref_smartspace_")) mSmartspace.refreshSettings();
+        if (key == null || key.startsWith("pref_smartspace_")) {
+            if (mSmartspace != null) mSmartspace.refreshSettings();
+        }
     }
 
     public void setResumed(boolean resumed) {
@@ -94,6 +116,7 @@ public class AtAGlanceView extends FrameLayout implements
     }
 
     private void updateListening() {
+        if (mSmartspace == null) return;
         PowerManager power = getContext().getSystemService(PowerManager.class);
         UserManager users = getContext().getSystemService(UserManager.class);
         mSmartspace.setActive(isAttachedToWindow() && mVisible && mResumed && mNormalState

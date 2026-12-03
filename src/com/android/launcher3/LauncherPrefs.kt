@@ -299,6 +299,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val BLUR_DEPTH = backedUpItem("pref_blur_depth", 30)
         @JvmField val HOTSEAT_OPACITY = backedUpItem("pref_hotseat_opacity", 40)
         @JvmField val SHOW_SMARTSPACE = backedUpItem("pref_show_smartspace", false)
+        @JvmField val AT_A_GLANCE_BLACK = backedUpItem("pref_at_a_glance_black", false)
         @JvmField val SMARTSPACE_WEATHER = backedUpItem("pref_smartspace_weather", true)
         @JvmField val SMARTSPACE_CALENDAR = backedUpItem("pref_smartspace_calendar", true)
         @JvmField val SMARTSPACE_MUSIC = backedUpItem("pref_smartspace_music", true)
