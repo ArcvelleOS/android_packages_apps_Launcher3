@@ -285,10 +285,11 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
         val info = widgetView.appWidgetInfo as LauncherAppWidgetProviderInfo
         this.dragLayer = dragLayer
 
-        minHSpan = info.minSpanX
-        minVSpan = info.minSpanY
-        maxHSpan = info.maxSpanX
-        maxVSpan = info.maxSpanY
+        val forceResize = LauncherPrefs.FORCE_WIDGET_RESIZE.get(cellLayout.context)
+        minHSpan = if (forceResize) 1 else info.minSpanX
+        minVSpan = if (forceResize) 1 else info.minSpanY
+        maxHSpan = if (forceResize) cellLayout.countX else info.maxSpanX
+        maxVSpan = if (forceResize) cellLayout.countY else info.maxSpanY
 
         val widgetInfoOnView = this.widgetView.tag as LauncherAppWidgetInfo
         val idp = getIDP(cellLayout.context)

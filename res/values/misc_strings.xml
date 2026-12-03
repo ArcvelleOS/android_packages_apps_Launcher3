@@ -33,4 +33,6 @@
     <string name="smartspace_existing_widget">Remove the existing At a Glance widget from the first home page before enabling this option.</string>
     <string name="smartspace_no_provider">The system Smartspace provider is unavailable. The date is shown instead.</string>
     <string name="smartspace_open_calendar">Open calendar</string>
+    <string name="force_widget_resize_title">Force widget resize</string>
+    <string name="force_widget_resize_summary">Allow resizing any widget freely without size or direction limits</string>
 </resources>

@@ -23,6 +23,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.core.view.children
 import com.android.launcher3.AppWidgetResizeFrame
 import com.android.launcher3.CellLayout
+import com.android.launcher3.LauncherPrefs
 import com.android.launcher3.DeviceProfile
 import com.android.launcher3.R
 import com.android.launcher3.Workspace
@@ -84,19 +85,24 @@ class ResizeManager(
                 )
             else widgetView.appWidgetInfo as? LauncherAppWidgetProviderInfo
 
+        val forceResize = LauncherPrefs.FORCE_WIDGET_RESIZE.get(cellLayout.context)
         val resizeMode = widgetProviderInfo?.resizeMode ?: 0
         resizeConstraints =
             ResizeConstraints(
-                minHSpan = widgetProviderInfo?.minSpanX ?: itemInfo.spanX,
-                minVSpan = widgetProviderInfo?.minSpanY ?: itemInfo.spanY,
-                maxHSpan = widgetProviderInfo?.maxSpanX ?: itemInfo.spanX,
-                maxVSpan = widgetProviderInfo?.maxSpanY ?: itemInfo.spanY,
+                minHSpan = if (forceResize) 1 else widgetProviderInfo?.minSpanX ?: itemInfo.spanX,
+                minVSpan = if (forceResize) 1 else widgetProviderInfo?.minSpanY ?: itemInfo.spanY,
+                maxHSpan =
+                    if (forceResize) cellLayout.countX
+                    else widgetProviderInfo?.maxSpanX ?: itemInfo.spanX,
+                maxVSpan =
+                    if (forceResize) cellLayout.countY
+                    else widgetProviderInfo?.maxSpanY ?: itemInfo.spanY,
                 cellCountX = cellLayout.countX,
                 cellCountY = cellLayout.countY,
                 horizontalResizeModeEnabled =
-                    resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0,
+                    forceResize || resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0,
                 verticalResizeModeEnabled =
-                    resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0,
+                    forceResize || resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0,
             )
 
         initializeWidgetViewForResize(itemInfo)

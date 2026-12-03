@@ -106,6 +106,13 @@
             launcher:units="%" />
 
         <SwitchPreferenceCompat
+            android:key="pref_force_widget_resize"
+            android:title="@string/force_widget_resize_title"
+            android:summary="@string/force_widget_resize_summary"
+            android:defaultValue="true"
+            android:persistent="true" />
+
+        <SwitchPreferenceCompat
             android:key="pref_show_smartspace"
             android:title="@string/show_smartspace_title"
             android:summary="@string/show_smartspace_summary"

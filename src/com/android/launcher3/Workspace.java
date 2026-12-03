@@ -2548,7 +2548,8 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     private Runnable getWidgetResizeFrameRunnable(DragOptions options,
             LauncherAppWidgetHostView hostView, CellLayout cellLayout) {
         AppWidgetProviderInfo pInfo = hostView.getAppWidgetInfo();
-        if (pInfo != null) {
+        if (pInfo != null && (LauncherPrefs.FORCE_WIDGET_RESIZE.get(mLauncher)
+                || pInfo.resizeMode != AppWidgetProviderInfo.RESIZE_NONE)) {
             return () -> {
                 if (!isPageInTransition()) {
                     AppWidgetResizeFrame.showForWidget(hostView, cellLayout);
