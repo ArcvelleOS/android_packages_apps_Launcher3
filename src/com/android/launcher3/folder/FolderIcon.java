@@ -135,6 +135,8 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     PreviewBackground mBackground = new PreviewBackground(getContext());
     private boolean mBackgroundIsVisible = true;
+    private boolean mRequestedTextVisible = true;
+    private boolean mFolderOpen;
 
     FolderGridOrganizer mPreviewVerifier;
     final ClippedFolderIconLayoutRule mPreviewLayoutRule;
@@ -821,11 +823,21 @@ public class FolderIcon extends FrameLayout implements FloatingIconViewCompanion
 
     /** Sets the visibility of the icon's title text */
     public void setTextVisible(boolean visible) {
-        if (visible) {
-            mFolderName.setVisibility(VISIBLE);
-        } else {
-            mFolderName.setVisibility(INVISIBLE);
-        }
+        mRequestedTextVisible = visible;
+        updateFolderLabelVisibility();
+    }
+
+    /** Hides the collapsed workspace label while the expanded folder window is open. */
+    public void setFolderOpen(boolean open) {
+        if (mFolderOpen == open) return;
+        mFolderOpen = open;
+        updateFolderLabelVisibility();
+    }
+
+    private void updateFolderLabelVisibility() {
+        if (mFolderName == null) return;
+        boolean show = mRequestedTextVisible && !mFolderOpen;
+        mFolderName.setVisibility(show ? VISIBLE : INVISIBLE);
     }
 
     @Override
