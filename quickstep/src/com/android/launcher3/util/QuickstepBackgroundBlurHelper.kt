@@ -38,6 +38,7 @@ import com.android.launcher3.folder.Folder
 import com.android.launcher3.graphics.PathWrapper
 import com.android.launcher3.util.WindowBlurState.WINDOW_BLUR_STATE
 import com.android.launcher3.views.ActivityContext
+import java.lang.ref.WeakReference
 import javax.inject.Inject
 import javax.inject.Named
 
@@ -64,6 +65,8 @@ constructor(
     private val workspaceBlurRenderNode = RenderNode("workspaceBlur")
     private val workspaceBlurRenderNodeOutline = Outline()
     private val bounds = Rect()
+    private var isRecordingWorkspaceBlur = false
+    private var activeFolderRef: WeakReference<Folder>? = null
     private val folderBlurDrawable: BackgroundBlurDrawable? by lazy {
         if (!isBlurEnabled()) null
         else
@@ -75,7 +78,19 @@ constructor(
     }
 
     override fun prepareToOpenFolder(folder: Folder) {
-        if (!isBlurEnabled()) {
+        if (!isBlurEnabled() || isRecordingWorkspaceBlur) {
+            return
+        }
+
+        activeFolderRef = WeakReference(folder)
+        if (workspaceBlurRenderNode.hasDisplayList()) {
+            workspaceBlurRenderNode.discardDisplayList()
+        }
+
+        val dragLayer = activityContext.dragLayer
+        val width = dragLayer.width
+        val height = dragLayer.height
+        if (width <= 0 || height <= 0) {
             return
         }
 
@@ -85,20 +100,30 @@ constructor(
 
         folderIcon.setTextVisible(false)
         folderIcon.setIconVisible(false)
-
-        val dragLayer = activityContext.dragLayer
-        val canvas =
-            workspaceBlurRenderNode.beginRecording(dragLayer.getWidth(), dragLayer.getHeight())
-        dragLayer.draw(canvas)
-        workspaceBlurRenderNode.endRecording()
-        workspaceBlurRenderNode.setPosition(0, 0, dragLayer.getWidth(), dragLayer.getHeight())
-
-        folderIcon.folderName.visibility = folderNameVisibility
-        folderIcon.setIconVisible(isIconVisible)
+        isRecordingWorkspaceBlur = true
+        try {
+            val canvas = workspaceBlurRenderNode.beginRecording(width, height)
+            try {
+                dragLayer.draw(canvas)
+            } finally {
+                workspaceBlurRenderNode.endRecording()
+            }
+            workspaceBlurRenderNode.setPosition(0, 0, width, height)
+        } finally {
+            isRecordingWorkspaceBlur = false
+            folderIcon.folderName.visibility = folderNameVisibility
+            folderIcon.setIconVisible(isIconVisible)
+        }
     }
 
+    override fun isPreparingWorkspaceBlur(): Boolean = isRecordingWorkspaceBlur
+
     override fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
-        if (!isBlurEnabled()) {
+        if (!isBlurEnabled() || isRecordingWorkspaceBlur) {
+            return
+        }
+        val activeFolder = activeFolderRef?.get()
+        if (view is Folder && activeFolder != null && activeFolder !== view) {
             return
         }
 
@@ -153,7 +178,12 @@ constructor(
         d.draw(canvas)
     }
 
-    override fun folderCloseComplete() {
+    override fun folderCloseComplete(folder: Folder?) {
+        val activeFolder = activeFolderRef?.get()
+        if (folder != null && activeFolder != null && activeFolder !== folder) {
+            return
+        }
+        activeFolderRef = null
         if (workspaceBlurRenderNode.hasDisplayList()) {
             workspaceBlurRenderNode.discardDisplayList()
         }

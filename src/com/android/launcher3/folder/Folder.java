@@ -1014,7 +1014,7 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     private void closeComplete(boolean wasAnimated) {
         mIsOpen = false;
-        mBlurBackgroundHelper.folderCloseComplete();
+        mBlurBackgroundHelper.folderCloseComplete(this);
 
         // TODO: Clear all active animations.
         BaseDragLayer parent = (BaseDragLayer) getParent();
@@ -1901,6 +1901,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
 
     @Override
     protected void dispatchDraw(Canvas canvas) {
+        if (mBlurBackgroundHelper.isPreparingWorkspaceBlur()) {
+            return;
+        }
         if (mClipPath != null) {
             // clipPath is non-null while clip reveal animation is playing
             int count = canvas.save();
