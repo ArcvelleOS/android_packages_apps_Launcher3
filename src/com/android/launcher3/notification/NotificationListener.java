@@ -23,6 +23,9 @@ import static com.android.launcher3.util.SettingsCache.NOTIFICATION_BADGING_URI;
 import static java.util.Collections.emptyList;
 
 import android.app.Notification;
+import android.app.NotificationManager;
+import android.content.ComponentName;
+import android.content.Context;
 import android.app.NotificationChannel;
 import android.os.Handler;
 import android.os.Message;
@@ -45,6 +48,8 @@ import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -63,6 +68,30 @@ public class NotificationListener extends NotificationListenerService {
     private static final int MSG_RANKING_UPDATE = 4;
 
     private static final Function<PackageUserKey, DotInfo> DOT_FACTOR = key -> new DotInfo();
+
+    private static final Set<NotificationsChangedListener> sNotificationsChangedListeners =
+            new CopyOnWriteArraySet<>();
+    private static NotificationListener sConnectedInstance;
+
+    public interface NotificationsChangedListener {
+        void onNotificationPosted(StatusBarNotification notification);
+        void onNotificationRemoved(StatusBarNotification notification);
+        void onNotificationsFullRefresh(List<StatusBarNotification> notifications);
+    }
+
+    public static void addNotificationsChangedListener(Context context,
+            NotificationsChangedListener listener) {
+        sNotificationsChangedListeners.add(listener);
+        NotificationListener instance = sConnectedInstance;
+        if (instance != null) {
+            instance.mWorkerHandler.obtainMessage(
+                    MSG_NOTIFICATION_FULL_REFRESH, listener).sendToTarget();
+        }
+    }
+
+    public static void removeNotificationsChangedListener(NotificationsChangedListener listener) {
+        sNotificationsChangedListeners.remove(listener);
+    }
 
     private final Handler mWorkerHandler;
     private final Ranking mTempRanking = new Ranking();
@@ -88,6 +117,11 @@ public class NotificationListener extends NotificationListenerService {
         switch (message.what) {
             case MSG_NOTIFICATION_POSTED: {
                 StatusBarNotification sbn = (StatusBarNotification) message.obj;
+                MAIN_EXECUTOR.execute(() -> {
+                    for (NotificationsChangedListener l : sNotificationsChangedListeners) {
+                        l.onNotificationPosted(sbn);
+                    }
+                });
                 if (notificationIsValidForUI(sbn)) {
                     handleNotificationPosted(sbn);
                 } else {
@@ -196,6 +230,7 @@ public class NotificationListener extends NotificationListenerService {
         super.onListenerConnected();
         Log.i(TAG, "onListenerConnected");
         mIsConnected = true;
+        sConnectedInstance = this;
 
         // Register an observer to rebind the notification listener when dots are re-enabled.
         mSettingsCache = SettingsCache.INSTANCE.get(this);
@@ -209,7 +244,7 @@ public class NotificationListener extends NotificationListenerService {
     }
 
     private void onNotificationSettingsChanged(boolean areNotificationDotsEnabled) {
-        if (!areNotificationDotsEnabled && mIsConnected) {
+        if (!areNotificationDotsEnabled && mIsConnected && sNotificationsChangedListeners.isEmpty()) {
             requestUnbind();
         }
     }
@@ -223,11 +258,18 @@ public class NotificationListener extends NotificationListenerService {
         super.onListenerDisconnected();
         Log.i(TAG, "onListenerDisconnected");
         mIsConnected = false;
+        if (sConnectedInstance == this) sConnectedInstance = null;
         if (mSettingCacheSafeCloseable != null) {
             mSettingCacheSafeCloseable.close();
             mSettingCacheSafeCloseable = null;
         }
         onNotificationFullRefresh();
+        NotificationManager manager = getSystemService(NotificationManager.class);
+        if (!sNotificationsChangedListeners.isEmpty() && manager != null
+                && manager.isNotificationListenerAccessGranted(
+                        new ComponentName(this, NotificationListener.class))) {
+            requestRebind(new ComponentName(this, NotificationListener.class));
+        }
     }
 
     @Override

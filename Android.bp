@@ -41,6 +41,7 @@ filegroup {
     srcs: [
         "src/**/*.java",
         "src/**/*.kt",
+        "seraphixgoogle/src/**/*.kt",
     ],
 }
 

@@ -1,7 +1,9 @@
 package com.android.launcher3.settings;
 
+import android.Manifest;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -12,8 +14,10 @@ import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.smartspace.SmartspaceEvent;
 
-/** Lunaris provider-event filters within Miscellaneous. */
+/** At a Glance provider-event filters within Home Settings. */
 final class SmartspaceSettings implements SharedPreferences.OnSharedPreferenceChangeListener {
+    private static final int REQ_CALENDAR = 1001;
+    private static final int REQ_BLUETOOTH = 1002;
     private final PreferenceFragmentCompat mFragment;
     private final PreferenceGroup mEvents;
 
@@ -36,9 +40,31 @@ final class SmartspaceSettings implements SharedPreferences.OnSharedPreferenceCh
             preference.setPersistent(true);
             preference.setIconSpaceReserved(false);
             preference.setOrder(event.ordinal());
+            if (event == SmartspaceEvent.CALENDAR) {
+                preference.setOnPreferenceChangeListener((p, newVal) -> {
+                    if (Boolean.TRUE.equals(newVal) && !hasPermission(Manifest.permission.READ_CALENDAR)) {
+                        mFragment.requestPermissions(
+                                new String[] {Manifest.permission.READ_CALENDAR}, REQ_CALENDAR);
+                    }
+                    return true;
+                });
+            } else if (event == SmartspaceEvent.BLUETOOTH) {
+                preference.setOnPreferenceChangeListener((p, newVal) -> {
+                    if (Boolean.TRUE.equals(newVal)
+                            && !hasPermission(Manifest.permission.BLUETOOTH_CONNECT)) {
+                        mFragment.requestPermissions(
+                                new String[] {Manifest.permission.BLUETOOTH_CONNECT}, REQ_BLUETOOTH);
+                    }
+                    return true;
+                });
+            }
             mEvents.addPreference(preference);
         }
         refresh();
+    }
+
+    private boolean hasPermission(String permission) {
+        return context().checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
     }
 
     private Context context() {

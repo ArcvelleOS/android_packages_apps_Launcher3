@@ -315,6 +315,7 @@ constructor(@ApplicationContext private val encryptedContext: Context) {
         @JvmField val SMARTSPACE_FITNESS = backedUpItem("pref_smartspace_fitness", true)
         @JvmField val SMARTSPACE_DOORBELL = backedUpItem("pref_smartspace_doorbell", true)
         @JvmField val SMARTSPACE_OTHER = backedUpItem("pref_smartspace_other", true)
+        @JvmField val SERAPHIX_HOLDER_ID = nonRestorableItem("pref_seraphix_holder_id", -1)
         @JvmField val OVERSCROLL_STIFFNESS = backedUpItem("pref_overscroll_stiffness", 300)
         @JvmField val OVERSCROLL_DAMPING_RATIO = backedUpItem("pref_overscroll_damping_ratio", 75)
         @JvmField val OVERSCROLL_MAX_STRETCH = backedUpItem("pref_overscroll_max_stretch", 12)

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="smartspace_events_title">At a Glance cards</string>
-    <string name="smartspace_events_summary">Choose which cards appear. Cards are supplied by the system Smartspace provider; availability depends on the provider.</string>
+    <string name="smartspace_events_summary">Choose which cards appear. Weather uses the Google Weather service, and supported local cards also appear when no system Smartspace service is active.</string>
     <string name="smartspace_events_disabled_summary">Turn on At a Glance to choose its cards</string>
     <string name="smartspace_weather">Weather</string>
     <string name="smartspace_calendar">Calendar</string>
@@ -21,4 +21,19 @@
     <string name="smartspace_other">Other provider events</string>
     <string name="smartspace_weather_with_conditions">%1$s · %2$s</string>
     <string name="smartspace_action_unavailable">This action is no longer available</string>
+    <string name="smartspace_flashlight_on">Flashlight is on</string>
+    <string name="smartspace_flashlight_summary">Tap to turn off flashlight</string>
+    <string name="smartspace_flashlight_error">Could not turn off the flashlight</string>
+    <string name="smartspace_bluetooth_connected">Connected</string>
+    <string name="smartspace_bluetooth_device">Bluetooth device</string>
+    <string name="smartspace_bluetooth_battery">%1$d%% battery</string>
+    <string name="smartspace_bluetooth_left_battery">Left %1$d%%</string>
+    <string name="smartspace_bluetooth_right_battery">Right %1$d%%</string>
+    <string name="smartspace_bluetooth_case_battery">Case %1$d%%</string>
+    <string name="smartspace_bluetooth_charging">%1$s (charging)</string>
+    <string name="smartspace_next_alarm">Upcoming alarm</string>
+    <string name="smartspace_timer">Timer</string>
+    <string name="smartspace_stopwatch">Stopwatch</string>
+    <string name="smartspace_clock_paused">%1$s · Paused</string>
+    <string name="smartspace_event_untitled">Calendar event</string>
 </resources>

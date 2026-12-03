@@ -50,12 +50,28 @@ final class SmartspaceCard {
     final SmartspaceTarget target;
     final String actionId;
     final long expiresAt;
+    final SmartspaceClock clock;
     final RemoteViews remoteViews;
+
+    SmartspaceCard(String id, SmartspaceEvent event, CharSequence title, CharSequence subtitle,
+            Icon icon, View.OnClickListener action, long expiresAt) {
+        this(id, event, title, subtitle, null, icon, action, expiresAt, null, null, null);
+    }
+
+    SmartspaceCard(String id, SmartspaceEvent event, CharSequence title, CharSequence subtitle,
+            CharSequence details, Icon icon, View.OnClickListener action, long expiresAt) {
+        this(id, event, title, subtitle, details, icon, action, expiresAt, null, null, null);
+    }
+
+    SmartspaceCard withClock(SmartspaceClock clock) {
+        return new SmartspaceCard(id, event, title, subtitle, details, icon, action,
+                expiresAt, target, actionId, clock);
+    }
 
     private SmartspaceCard(String id, SmartspaceEvent event, CharSequence title,
             CharSequence subtitle, CharSequence details, Icon icon,
             View.OnClickListener action, long expiresAt, SmartspaceTarget target,
-            String actionId) {
+            String actionId, SmartspaceClock clock) {
         this.id = id;
         this.event = event;
         this.title = title;
@@ -66,6 +82,7 @@ final class SmartspaceCard {
         this.expiresAt = expiresAt;
         this.target = target;
         this.actionId = actionId;
+        this.clock = clock;
         this.remoteViews = target == null ? null : target.getRemoteViews();
     }
 
@@ -169,7 +186,7 @@ final class SmartspaceCard {
         details = TextUtils.join(" · ", content.lines);
         if (TextUtils.isEmpty(title)) return null;
         return new SmartspaceCard(target.getSmartspaceTargetId(), event, title, subtitle, details,
-                icon, action(intent, pending), target.getExpiryTimeMillis(), target, actionId);
+                icon, action(intent, pending), target.getExpiryTimeMillis(), target, actionId, null);
     }
 
     private static Icon getTemplateIcon(SubItemInfo... items) {
@@ -225,6 +242,23 @@ final class SmartspaceCard {
 
     private static boolean hasAction(SmartspaceAction action) {
         return action != null && (action.getPendingIntent() != null || action.getIntent() != null);
+    }
+
+    static View.OnClickListener weatherAction(Context context) {
+        return view -> {
+            Intent gsa = new Intent()
+                    .setComponent(new ComponentName(
+                            "com.google.android.googlequicksearchbox", GSA_WEATHER_ACTIVITY))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                Launcher.getLauncher(view.getContext()).startActivitySafely(view, gsa, null);
+            } catch (RuntimeException e) {
+                Intent fallback = new Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_APP_WEATHER)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                action(fallback, null).onClick(view);
+            }
+        };
     }
 
     static View.OnClickListener action(Intent intent, PendingIntent pending) {

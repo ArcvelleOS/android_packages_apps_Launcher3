@@ -45,6 +45,7 @@ final class SmartspaceView extends LinearLayout {
     private final SmartspaceController mController;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
     private final Runnable mApplyCards = this::applyPendingCards;
+    private final Runnable mTickClock = this::tickClock;
     private final Runnable mClearResumingWeather = () -> {
         mResumingWeather = false;
         bindWeather(null);
@@ -127,6 +128,7 @@ final class SmartspaceView extends LinearLayout {
             mPager.stopScrolling();
             mDots.skipAnimationsToEnd();
             mHandler.removeCallbacksAndMessages(null);
+            mHandler.removeCallbacks(mTickClock);
             for (EventPage page : mEventPages.values()) page.release();
         }
         mController.setActive(active);
@@ -291,6 +293,21 @@ final class SmartspaceView extends LinearLayout {
                     || Math.abs(i - mPager.getNextPage()) <= 1)) page.loadContent();
             else page.release();
         }
+        tickClock();
+    }
+
+    private void tickClock() {
+        mHandler.removeCallbacks(mTickClock);
+        if (!mActive) return;
+        boolean running = false;
+        for (EventPage page : mEventPages.values()) {
+            if (page.card != null && page.card.clock != null) {
+                page.subtitle.setText(page.card.clock.text(getContext()));
+                page.subtitle.setVisibility(VISIBLE);
+                running |= page.card.clock.running;
+            }
+        }
+        if (running) mHandler.postDelayed(mTickClock, 1000);
     }
 
     private void bindAction(View view, SmartspaceCard card) {
@@ -426,6 +443,7 @@ final class SmartspaceView extends LinearLayout {
                 case CALENDAR -> R.drawable.ic_search_event;
                 case ALARMS -> R.drawable.ic_search_alarm;
                 case MUSIC -> R.drawable.ic_music_note_24dp;
+                case FLASHLIGHT -> R.drawable.ic_smartspace_flashlight;
                 case TIMERS -> R.drawable.ic_search_timer;
                 case BLUETOOTH -> R.drawable.ic_smartspace_bluetooth;
                 default -> 0;
