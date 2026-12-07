@@ -547,6 +547,12 @@ public class Hotseat extends CellLayout implements Insettable {
         return viewAlpha * iconAlpha;
     }
 
+    private boolean isPreparingWorkspaceBlur() {
+        // Avoid capturing the live dock blur into the RenderNode used for the folder backdrop.
+        return mActivity.getActivityComponent().getBlurBackgroundHelper()
+                .isPreparingWorkspaceBlur();
+    }
+
     private boolean isLauncherStateHidingBlur() {
         if (!(mActivity instanceof Launcher launcher) || launcher.getStateManager() == null) {
             return false;
@@ -568,6 +574,7 @@ public class Hotseat extends CellLayout implements Insettable {
                 && getVisibility() == VISIBLE && isShown()
                 && getWindowVisibility() == VISIBLE
                 && getEffectiveBlurAlpha() > 0f
+                && !isPreparingWorkspaceBlur()
                 && !isLauncherStateHidingBlur();
     }
 
@@ -578,6 +585,9 @@ public class Hotseat extends CellLayout implements Insettable {
     }
 
     private void hideHotseatBlur() {
+        if (isPreparingWorkspaceBlur()) {
+            return;
+        }
         if (mBackgroundBlurDrawable != null && mBackgroundBlurDrawable.isVisible()) {
             mBackgroundBlurDrawable.setVisible(false, false);
             mLastBlurBounds.setEmpty();
@@ -635,7 +645,7 @@ public class Hotseat extends CellLayout implements Insettable {
                 }
                 mBackgroundBlurDrawable.draw(canvas);
             }
-        } else if (canvas.isHardwareAccelerated()) {
+        } else if (canvas.isHardwareAccelerated() && !isPreparingWorkspaceBlur()) {
             hideHotseatBlur();
         }
 

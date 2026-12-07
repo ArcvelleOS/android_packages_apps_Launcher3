@@ -94,13 +94,18 @@ constructor(
             return
         }
 
+        val hotseat = (activityContext as? Launcher)?.getHotseat()
         val folderIcon = folder.folderIcon
         val folderNameVisibility: Int = folderIcon.folderName.visibility
         val isIconVisible = folderIcon.iconVisible
 
-        folderIcon.setTextVisible(false)
+        // Hide the label only for this snapshot; do not change its requested visibility state.
+        folderIcon.folderName.visibility = View.INVISIBLE
         folderIcon.setIconVisible(false)
         isRecordingWorkspaceBlur = true
+        // Force Hotseat to re-record without its BackgroundBlurDrawable so the folder snapshot
+        // RenderNode never captures or drops the live dock blur RenderNode.
+        hotseat?.invalidate()
         try {
             val canvas = workspaceBlurRenderNode.beginRecording(width, height)
             try {
@@ -113,6 +118,7 @@ constructor(
             isRecordingWorkspaceBlur = false
             folderIcon.folderName.visibility = folderNameVisibility
             folderIcon.setIconVisible(isIconVisible)
+            hotseat?.invalidate()
         }
     }
 
@@ -188,6 +194,8 @@ constructor(
             workspaceBlurRenderNode.discardDisplayList()
         }
         folderBlurDrawable?.setVisible(false, false)
+        // Re-evaluate the dock blur once the folder backdrop is gone so it does not flicker.
+        (activityContext as? Launcher)?.getHotseat()?.invalidate()
     }
 
     override fun isBlurEnabled(): Boolean = blurState.value
