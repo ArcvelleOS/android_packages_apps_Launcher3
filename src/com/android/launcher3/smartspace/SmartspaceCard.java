@@ -68,6 +68,11 @@ final class SmartspaceCard {
                 expiresAt, target, actionId, clock);
     }
 
+    SmartspaceCard withIcon(Icon icon) {
+        return new SmartspaceCard(id, event, title, subtitle, details, icon, action,
+                expiresAt, target, actionId, clock);
+    }
+
     private SmartspaceCard(String id, SmartspaceEvent event, CharSequence title,
             CharSequence subtitle, CharSequence details, Icon icon,
             View.OnClickListener action, long expiresAt, SmartspaceTarget target,
@@ -104,6 +109,9 @@ final class SmartspaceCard {
         Icon icon = display == null ? null : display.getIcon();
         if (TextUtils.isEmpty(title) && base != null) title = base.getTitle();
         if (TextUtils.isEmpty(subtitle) && base != null) subtitle = base.getSubtitle();
+        // GSA may put the action icon on the header while the text comes from the base
+        // action (or vice versa). Read both before giving up on the icon.
+        if (icon == null && header != null) icon = header.getIcon();
         if (icon == null && base != null) icon = base.getIcon();
         SmartspaceAction click = hasAction(header) ? header : base;
         Intent intent = click == null ? null : click.getIntent();

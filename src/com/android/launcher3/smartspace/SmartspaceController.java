@@ -351,7 +351,9 @@ final class SmartspaceController {
         long nextUpdate = Long.MAX_VALUE;
         List<SmartspaceCard> cards = new ArrayList<>();
         Set<String> ids = new HashSet<>();
+        SmartspaceCard localWeather = mLocal.get(SmartspaceEvent.WEATHER);
         boolean hasRemoteWeather = false;
+        boolean hasRemoteWeatherIcon = false;
         boolean hasRemoteFlashlight = false;
         boolean hasRemoteAlarm = false;
         boolean hasRemoteCalendar = false;
@@ -361,8 +363,10 @@ final class SmartspaceController {
                 SmartspaceCard card = SmartspaceCard.fromTarget(mContext, target);
                 if (card != null && ids.add(card.id)) {
                     cards.add(card);
-                    if (card.event == SmartspaceEvent.WEATHER) hasRemoteWeather = true;
-                    else if (card.event == SmartspaceEvent.FLASHLIGHT) hasRemoteFlashlight = true;
+                    if (card.event == SmartspaceEvent.WEATHER) {
+                        hasRemoteWeather = true;
+                        if (card.icon != null) hasRemoteWeatherIcon = true;
+                    } else if (card.event == SmartspaceEvent.FLASHLIGHT) hasRemoteFlashlight = true;
                     else if (card.event == SmartspaceEvent.ALARMS) hasRemoteAlarm = true;
                     else if (card.event == SmartspaceEvent.CALENDAR) hasRemoteCalendar = true;
                     else if (card.event == SmartspaceEvent.MUSIC) hasRemoteMusic = true;
@@ -375,6 +379,18 @@ final class SmartspaceController {
                 }
             } catch (RuntimeException e) {
                 Log.w(TAG, "Cannot read Smartspace target", e);
+            }
+        }
+        // The system Smartspace target often carries the weather text but no icon.
+        // Reuse the icon extracted from GSA's own widget instead of dropping the local
+        // weather card entirely.
+        if (hasRemoteWeather && !hasRemoteWeatherIcon && localWeather != null
+                && localWeather.icon != null) {
+            for (int i = 0; i < cards.size(); i++) {
+                SmartspaceCard card = cards.get(i);
+                if (card.event == SmartspaceEvent.WEATHER && card.icon == null) {
+                    cards.set(i, card.withIcon(localWeather.icon));
+                }
             }
         }
         for (SmartspaceCard card : mBluetoothCards) {

@@ -73,9 +73,12 @@ class SeraphixDataProvider(
 
         if (isWidgetBound) {
             onBounded?.onBound(widgetId)
-            resumeListening()
+            // createView registers the host listener. Start listening afterwards so the
+            // initial pending widget update is applied to a live host view instead of
+            // being dropped.
             widgetHostView = widgetHost.createView(context, widgetId, providerInfo)
                     as EphemeralWidgetHostViewGoogle
+            resumeListening()
         }
     }
 

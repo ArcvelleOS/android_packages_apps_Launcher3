@@ -328,7 +328,9 @@ final class SmartspaceView extends LinearLayout {
         }
         try {
             card.icon.loadDrawableAsync(getContext(), drawable -> {
-                if (!mActive) return;
+                // The generation check in the caller already rejects stale cards. Do not
+                // drop the icon while the view is temporarily inactive, otherwise it stays
+                // unloaded until the next Smartspace update.
                 callback.accept(drawable);
             }, mHandler);
         } catch (RuntimeException e) {
