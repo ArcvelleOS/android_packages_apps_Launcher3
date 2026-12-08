@@ -27,6 +27,7 @@ import static com.android.launcher3.Flags.enableScalabilityForDesktopExperience;
 import static com.android.launcher3.LauncherPrefs.ALLAPPS_THEMED_ICONS;
 import static com.android.launcher3.LauncherPrefs.SHOW_DESKTOP_LABELS;
 import static com.android.launcher3.LauncherPrefs.SHOW_DRAWER_LABELS;
+import static com.android.launcher3.LauncherPrefs.WORKSPACE_ITEMS_LABEL_HIDDEN;
 import static com.android.launcher3.UtilitiesKt.drawWorkspaceItemSelectionHighlight;
 import static com.android.launcher3.graphics.AutomatedIconDelegate.newAutomatedIcon;
 import static com.android.launcher3.graphics.PreloadIconDelegate.extractPreloadDelegate;
@@ -349,13 +350,17 @@ public class BubbleTextView extends TextView implements ItemInfoUpdateReceiver,
         mDisplay = a.getInteger(R.styleable.BubbleTextView_iconDisplay, DISPLAY_WORKSPACE);
         final int defaultIconSize;
         if (mDisplay == DISPLAY_WORKSPACE) {
+            final boolean isWorkspaceItemsLabelHidden =
+                    mDeviceProfile.getWorkspaceProfile().isItemsLabelHidden()
+                            || (com.android.systemui.shared.Flags.workspaceItemsLabelHidden()
+                                    && WORKSPACE_ITEMS_LABEL_HIDDEN.get(context));
+            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context) && !isWorkspaceItemsLabelHidden;
             setTextSize(TypedValue.COMPLEX_UNIT_PX,
                     mDeviceProfile.getWorkspaceProfile().getIconTextSizePx());
-            setCompoundDrawablePadding(
-                    mDeviceProfile.getWorkspaceProfile().getIconDrawablePaddingPx());
+            setCompoundDrawablePadding(mShouldShowLabel
+                    ? mDeviceProfile.getWorkspaceProfile().getIconDrawablePaddingPx() : 0);
             defaultIconSize = mDeviceProfile.getWorkspaceProfile().getIconSizePx();
             setCenterVertically(mDeviceProfile.getWorkspaceProfile().getIconCenterVertically());
-            mShouldShowLabel = SHOW_DESKTOP_LABELS.get(context);
         } else if (mDisplay == DISPLAY_ALL_APPS || mDisplay == DISPLAY_PREDICTION_ROW
                 || mDisplay == DISPLAY_SEARCH_RESULT_APP_ROW) {
             setTextSize(TypedValue.COMPLEX_UNIT_PX,

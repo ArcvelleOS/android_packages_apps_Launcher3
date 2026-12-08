@@ -669,6 +669,19 @@ object WorkspaceProfileNonResponsiveFactory {
                 workspaceProfile.calculateAndSetWorkspaceVerticalPadding(context, inv)
         }
 
+        if (
+            deviceProperties.deviceConfiguration.isWorkspaceItemsLabelHidden &&
+                com.android.systemui.shared.Flags.workspaceItemsLabelHidden()
+        ) {
+            workspaceProfile =
+                workspaceProfile.copy(
+                    iconDrawablePaddingPx = 0,
+                    iconTextSizePx = 0,
+                    maxIconTextLineCount = 0,
+                    isItemsLabelHidden = true,
+                )
+        }
+
         // We also need to update WorkspacePadding and CellLayoutPadding, keeping it in a
         // different method to make it easier to keep track
         return workspaceProfile.recalculateWorkspacePadding(
