@@ -16,13 +16,15 @@
 
 package com.android.launcher3.qsb;
 
-import android.content.ActivityNotFoundException;
+import android.app.SearchManager;
 import android.content.Context;
 import android.content.Intent;
+import android.speech.RecognizerIntent;
 import android.util.AttributeSet;
 import android.widget.ImageView;
 
 import com.android.launcher3.Launcher;
+import com.android.launcher3.views.ActivityContext;
 
 /**
  * Launches voice search from the hotseat QSB.
@@ -40,16 +42,25 @@ public class AssistantIconView extends ImageView {
     }
 
     private void launchVoiceSearch(Context context) {
-        Intent intent = new Intent(Intent.ACTION_VOICE_COMMAND)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         String searchPackage = QsbLayout.getSearchPackage(context);
-        if (searchPackage != null) {
-            intent.setPackage(searchPackage);
+        // Prefer standard voice-search / assistant actions; ACTION_VOICE_COMMAND routes to GSA's
+        // Bluetooth hands-free activity and fails when no BT headset is connected.
+        if (QsbLayout.launchFirstAvailable(context, searchPackage, true,
+                new Intent(RecognizerIntent.ACTION_WEB_SEARCH)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                new Intent(QsbLayout.ACTION_VOICE_ASSIST)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                new Intent(Intent.ACTION_ASSIST)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
+            return;
         }
-        try {
-            context.startActivity(intent);
-        } catch (ActivityNotFoundException | SecurityException ignored) {
-            Launcher.getLauncher(context).startSearch("", false, null, true);
+        SearchManager manager = context.getSystemService(SearchManager.class);
+        if (manager != null && manager.getGlobalSearchActivity() != null
+                && ActivityContext.lookupContextNoThrow(context) instanceof Launcher launcher) {
+            launcher.startSearch("", false, null, true);
+            return;
         }
+        QsbLayout.launchFirstAvailable(context, searchPackage, true,
+                new Intent(Intent.ACTION_WEB_SEARCH).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
     }
 }

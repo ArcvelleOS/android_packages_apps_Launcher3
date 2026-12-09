@@ -16,18 +16,19 @@
 
 package com.android.launcher3.qsb;
 
+import android.app.Activity;
 import android.app.SearchManager;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
 import android.util.AttributeSet;
-import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -35,6 +36,7 @@ import android.widget.ImageView;
 import androidx.annotation.Nullable;
 
 import com.android.launcher3.Launcher;
+import com.android.launcher3.LauncherConstants;
 import com.android.launcher3.LauncherPrefs;
 import com.android.launcher3.R;
 import com.android.launcher3.Reorderable;
@@ -42,6 +44,10 @@ import com.android.launcher3.Utilities;
 import com.android.launcher3.graphics.ThemeManager;
 import com.android.launcher3.util.HorizontalInsettableView;
 import com.android.launcher3.util.MultiTranslateDelegate;
+import com.android.launcher3.views.ActivityContext;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Bottom hotseat QSB styled close to Pixel Launcher.
@@ -49,7 +55,9 @@ import com.android.launcher3.util.MultiTranslateDelegate;
 public class QsbLayout extends FrameLayout implements Reorderable, HorizontalInsettableView,
         SharedPreferences.OnSharedPreferenceChangeListener {
 
+    static final String ACTION_VOICE_ASSIST = "android.intent.action.VOICE_ASSIST";
     private static final String LENS_URI = "google://lens";
+    private static final String LENS_STANDALONE_PACKAGE = "com.google.ar.lens";
 
     private final MultiTranslateDelegate mTranslateDelegate = new MultiTranslateDelegate(this);
     private final ThemeManager.ThemeChangeListener mThemeChangeListener = () -> {
@@ -89,13 +97,7 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
 
         setOnClickListener(v -> launchSearch());
 
-        if (mLensIcon != null) {
-            Intent lensIntent = getLensIntent(getContext());
-            mLensIcon.setVisibility(lensIntent != null ? VISIBLE : GONE);
-            if (lensIntent != null) {
-                mLensIcon.setOnClickListener(v -> launchSafely(lensIntent));
-            }
-        }
+        updateLensButton();
         setBackground(new QsbOuterDrawable(getContext()));
         updateAiButtonBackground();
         updateIcons();
@@ -108,6 +110,7 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
             mThemeManager.addChangeListener(mThemeChangeListener);
         }
         LauncherPrefs.getPrefs(getContext()).registerOnSharedPreferenceChangeListener(this);
+        updateLensButton();
         updateIcons();
         refreshOuterBackground();
     }
@@ -190,14 +193,53 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
         }
     }
 
+    private void updateLensButton() {
+        if (mLensIcon == null) {
+            return;
+        }
+        boolean hasLens = !getResolvableLensIntents(getContext()).isEmpty();
+        mLensIcon.setVisibility(hasLens ? VISIBLE : GONE);
+        mLensIcon.setOnClickListener(hasLens ? v -> launchLens() : null);
+    }
+
+    private void launchLens() {
+        Activity activity = ActivityContext.lookupContextNoThrow(getContext()) instanceof Activity a
+                ? a
+                : null;
+        for (Intent intent : getResolvableLensIntents(getContext())) {
+            try {
+                if ((intent.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) == 0
+                        && activity != null) {
+                    // LensExportedActivity requires a non-empty calling package and result token.
+                    activity.startActivityForResult(
+                            intent, LauncherConstants.ActivityCodes.REQUEST_LENS);
+                    return;
+                }
+                Intent launchIntent = new Intent(intent);
+                if (activity == null) {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                }
+                getContext().startActivity(launchIntent);
+                return;
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                // Try the next Lens entry point.
+            }
+        }
+        launchSearch();
+    }
+
     private void launchSearch() {
         SearchManager manager = getContext().getSystemService(SearchManager.class);
         if (manager != null && manager.getGlobalSearchActivity() != null) {
             Launcher.getLauncher(getContext()).startSearch("", false, null, true);
         } else {
-            launchSafely(new Intent(Intent.ACTION_WEB_SEARCH)
-                    .setPackage(Utilities.GSA_PACKAGE)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            Intent search = new Intent(Intent.ACTION_WEB_SEARCH)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            String searchPackage = getSearchPackage(getContext());
+            if (searchPackage != null) {
+                search.setPackage(searchPackage);
+            }
+            launchSafely(search);
         }
     }
 
@@ -207,48 +249,101 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
             return;
         } catch (ActivityNotFoundException | SecurityException ignored) {
         }
-        // Fallback: try ACTION_WEB_SEARCH
-        try {
-            Intent search = new Intent(Intent.ACTION_WEB_SEARCH)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            getContext().startActivity(search);
+        // Fallback: try generic ACTION_WEB_SEARCH for vanilla/microG search providers.
+        if (launchFirstAvailable(getContext(), null, false,
+                new Intent(Intent.ACTION_WEB_SEARCH).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                new Intent(Intent.ACTION_ASSIST).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))) {
             return;
-        } catch (ActivityNotFoundException | SecurityException ignored) {
         }
-        // Last fallback: open Google app
-        try {
-            Intent launch = getContext().getPackageManager()
-                    .getLaunchIntentForPackage(Utilities.GSA_PACKAGE);
-            if (launch != null) {
-                getContext().startActivity(launch);
-                return;
+        // Last fallback: open the configured search package directly if available.
+        String searchPackage = getSearchPackage(getContext());
+        if (searchPackage != null) {
+            try {
+                Intent launch = getContext().getPackageManager()
+                        .getLaunchIntentForPackage(searchPackage);
+                if (launch != null) {
+                    getContext().startActivity(launch);
+                    return;
+                }
+            } catch (ActivityNotFoundException | SecurityException ignored) {
             }
-        } catch (ActivityNotFoundException | SecurityException ignored) {
         }
-        Launcher.getLauncher(getContext()).startSearch("", false, null, true);
+        if (ActivityContext.lookupContextNoThrow(getContext()) instanceof Launcher launcher) {
+            launcher.startSearch("", false, null, true);
+        }
     }
 
-    @Nullable
-    private static Intent getLensIntent(Context context) {
-        // Primary: launch Lens activity directly by component. Lens only accepts direct launches
-        // that present themselves as its home screen shortcut, and crashes otherwise.
-        Intent intent = new Intent(Intent.ACTION_MAIN)
+    static boolean launchFirstAvailable(
+            Context context,
+            @Nullable String preferredPackage,
+            boolean allowUnscopedFallback,
+            Intent... templates) {
+        if (preferredPackage != null && tryLaunchTemplates(context, preferredPackage, templates)) {
+            return true;
+        }
+        if (preferredPackage == null || allowUnscopedFallback) {
+            return tryLaunchTemplates(context, null, templates);
+        }
+        return false;
+    }
+
+    private static boolean tryLaunchTemplates(
+            Context context, @Nullable String targetPackage, Intent... templates) {
+        PackageManager pm = context.getPackageManager();
+        for (Intent template : templates) {
+            Intent candidate = new Intent(template);
+            if (targetPackage != null) {
+                candidate.setPackage(targetPackage);
+            }
+            if (candidate.resolveActivity(pm) == null) {
+                continue;
+            }
+            try {
+                context.startActivity(candidate);
+                return true;
+            } catch (ActivityNotFoundException | SecurityException ignored) {
+                // Try the next entry point.
+            }
+        }
+        return false;
+    }
+
+    private static List<Intent> getResolvableLensIntents(Context context) {
+        PackageManager pm = context.getPackageManager();
+        List<Intent> resolved = new ArrayList<>();
+
+        // Primary on GMS/microG with Google App: launch Lens component without NEW_TASK so
+        // startActivityForResult preserves calling package for LensExportedActivity.
+        Intent gsaLens = new Intent(Intent.ACTION_MAIN)
                 .setComponent(new ComponentName(
                         Utilities.GSA_PACKAGE,
                         Utilities.LENS_ACTIVITY))
-                .putExtra("LensHomescreenShortcut", true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-        if (intent.resolveActivity(context.getPackageManager()) != null) {
-            return intent;
+                .putExtra("LensHomescreenShortcut", true);
+        if (gsaLens.resolveActivity(pm) != null) {
+            resolved.add(gsaLens);
         }
-        // Fallback: try google://lens URI
-        Intent uriIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(LENS_URI))
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK)
-                .setPackage(Utilities.GSA_PACKAGE);
-        if (uriIntent.resolveActivity(context.getPackageManager()) != null) {
-            return uriIntent;
+
+        // Secondary: standalone Google Lens app if installed (works even without GSA).
+        Intent standaloneLens = pm.getLaunchIntentForPackage(LENS_STANDALONE_PACKAGE);
+        if (standaloneLens != null) {
+            resolved.add(standaloneLens);
         }
-        return null;
+
+        // Tertiary: google://lens URI on GSA (for Result) or any vanilla/microG handler.
+        if (Utilities.isGSAEnabled(context)) {
+            Intent gsaUri = new Intent(Intent.ACTION_VIEW, Uri.parse(LENS_URI))
+                    .setPackage(Utilities.GSA_PACKAGE);
+            if (gsaUri.resolveActivity(pm) != null) {
+                resolved.add(gsaUri);
+            }
+        }
+        Intent genericUri = new Intent(Intent.ACTION_VIEW, Uri.parse(LENS_URI))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (genericUri.resolveActivity(pm) != null) {
+            resolved.add(genericUri);
+        }
+
+        return resolved;
     }
 
     @Nullable
