@@ -265,7 +265,7 @@ final class SmartspaceView extends LinearLayout {
             loadIcon(card, drawable -> {
                 if (generation != mWeatherGeneration) return;
                 mWeatherIconLoaded = true;
-                if (drawable != null) drawable.setBounds(0, 0, dp(22), dp(22));
+                if (drawable != null) drawable.setBounds(0, 0, dp(20), dp(20));
                 mWeather.setCompoundDrawablesRelative(drawable, null, null, null);
             });
         }
