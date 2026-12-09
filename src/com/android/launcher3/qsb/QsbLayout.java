@@ -24,7 +24,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.PorterDuff;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
@@ -125,6 +127,13 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
     }
 
     @Override
+    protected void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        updateIcons();
+        refreshOuterBackground();
+    }
+
+    @Override
     public void onSharedPreferenceChanged(SharedPreferences prefs, String key) {
         if (LauncherPrefs.DOCK_AI_MUSIC_SEARCH.getSharedPrefKey().equals(key)) {
             updateIcons();
@@ -143,7 +152,7 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
 
     private void refreshOuterBackground() {
         if (getBackground() instanceof QsbOuterDrawable outer) {
-            outer.updateOpacity();
+            outer.updateTheme();
         }
         updateAiButtonBackground();
     }
@@ -159,25 +168,38 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
             return;
         }
         bg.setStroke(0, Color.TRANSPARENT);
-        bg.setColor(getContext().getColor(R.color.materialColorSurfaceBright));
+        bg.setColor(QsbOuterDrawable.getSearchBarFillColor(getContext()));
     }
 
     private void updateIcons() {
         boolean themedIconsEnabled = mThemeManager != null && mThemeManager.isIconThemeEnabled();
+        boolean useNothingTint = themedIconsEnabled
+                && LauncherPrefs.get(getContext()).get(LauncherPrefs.NOTHING_STYLE_ICONS);
+        Integer monoForeground = null;
+        if (useNothingTint) {
+            boolean night = (getResources().getConfiguration().uiMode
+                    & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+            monoForeground = getContext().getColor(night
+                    ? android.R.color.system_neutral1_50
+                    : android.R.color.system_neutral1_900);
+        }
         if (mGIcon != null) {
             mGIcon.setImageResource(themedIconsEnabled
                     ? R.drawable.ic_super_g_themed
                     : R.drawable.ic_super_g_color);
+            applyMonoTint(mGIcon, monoForeground);
         }
         if (mMicIcon != null) {
             mMicIcon.setImageResource(themedIconsEnabled
                     ? R.drawable.ic_mic_themed
                     : R.drawable.ic_mic_color);
+            applyMonoTint(mMicIcon, monoForeground);
         }
         if (mLensIcon != null) {
             mLensIcon.setImageResource(themedIconsEnabled
                     ? R.drawable.ic_lens_themed
                     : R.drawable.ic_lens_color);
+            applyMonoTint(mLensIcon, monoForeground);
         }
         if (mAiModeButton != null) {
             boolean isMusicSearch = Utilities.isAiMusicSearchEnabled(getContext());
@@ -190,6 +212,15 @@ public class QsbLayout extends FrameLayout implements Reorderable, HorizontalIns
                         ? R.drawable.ic_music_color
                         : R.drawable.ic_ai_mode_color);
             }
+            applyMonoTint(mAiModeButton, monoForeground);
+        }
+    }
+
+    private static void applyMonoTint(ImageView icon, @Nullable Integer monoForeground) {
+        if (monoForeground != null) {
+            icon.setColorFilter(monoForeground, PorterDuff.Mode.SRC_IN);
+        } else {
+            icon.clearColorFilter();
         }
     }
 
