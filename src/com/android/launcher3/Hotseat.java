@@ -99,6 +99,7 @@ public class Hotseat extends CellLayout implements Insettable {
     private static final float BACKGROUND_ICON_PADDING_DP = 10f;
     private static final float BACKGROUND_END_PADDING_DP = 14f;
     private static final float BACKGROUND_QSB_GAP_DP = 8f;
+    private static final float UNIFIED_CHIN_GAP_DP = 6f;
 
     @ViewDebug.ExportedProperty(category = "launcher")
     private boolean mHasVerticalHotseat;
@@ -121,6 +122,7 @@ public class Hotseat extends CellLayout implements Insettable {
     private float mLastCornerRadius = -1f;
     private int mLastBlurRadius = -1;
     private int mLastBlurAlpha = -1;
+    private int mUnifiedDockDrop;
     private final Rect mTempCellRect1 = new Rect();
     private final Rect mTempCellRect2 = new Rect();
     private final Rect mInsets = new Rect();
@@ -360,6 +362,7 @@ public class Hotseat extends CellLayout implements Insettable {
             lp.height = grid.getHotseatProfile().getBarSizePx();
         }
 
+        mUnifiedDockDrop = 0;
         Rect padding = grid.getHotseatLayoutPadding(getContext());
         if (mShowHotseatBg) {
             int iconSize = grid.getWorkspaceProfile().getIconSizePx();
@@ -382,6 +385,13 @@ public class Hotseat extends CellLayout implements Insettable {
                 int backgroundTopInset = Math.max(0, overhang - padding.top);
                 lp.height += backgroundTopInset;
                 padding.top += backgroundTopInset;
+                if (isUnifiedDock()
+                        && !grid.getDeviceProperties().getTaskbarConfiguration().isTaskbarPresent()) {
+                    mUnifiedDockDrop = computeUnifiedDockDrop(
+                            grid, insets, lp.height, padding.top, padding.bottom);
+                    padding.top += mUnifiedDockDrop;
+                    padding.bottom -= mUnifiedDockDrop;
+                }
             }
         }
         setPadding(padding.left, padding.top, padding.right, padding.bottom);
@@ -869,18 +879,41 @@ public class Hotseat extends CellLayout implements Insettable {
         }
         int bottom = height - (bottomOffset - subtraction);
         if (isUnifiedDock()) {
-            bottom -= getUnifiedQsbLift(bottom - qsbHeight);
+            int iconSize = dp.getWorkspaceProfile().getIconSizePx();
+            cellToRect(0, 0, 1, 1, mIconRowRect);
+            int iconBottom = mIconRowRect.centerY() + Utilities.getIconVisibleSizePx(iconSize) / 2;
+            int ring = getQsbRingPx();
+            int pad = Utilities.dpToPx(BACKGROUND_END_PADDING_DP);
+            int desiredQsbBottom = iconBottom + pad - ring + qsbHeight;
+            int gap = (bottom - qsbHeight) + ring - iconBottom;
+            int liftedBottom = bottom - Math.max(0, gap - pad);
+            bottom = Math.max(liftedBottom, Math.min(desiredQsbBottom, bottom + mUnifiedDockDrop));
         }
         mQsb.layout(left, bottom - qsbHeight, right, bottom);
     }
 
-    /** Returns how far to raise the QSB so its gap to the icons matches the card padding. */
-    private int getUnifiedQsbLift(int qsbTop) {
-        int iconSize = mActivity.getDeviceProfile().getWorkspaceProfile().getIconSizePx();
-        cellToRect(0, 0, 1, 1, mIconRowRect);
-        int iconBottom = mIconRowRect.centerY() + Utilities.getIconVisibleSizePx(iconSize) / 2;
-        int gap = qsbTop + getQsbRingPx() - iconBottom;
-        return Math.max(0, gap - Utilities.dpToPx(BACKGROUND_END_PADDING_DP));
+    /**
+     * Computes how far to lower the unified dock (icons + QSB together) so the blur card sits
+     * cleanly above the bottom chin without enlarging the gap between icons and QSB.
+     */
+    private int computeUnifiedDockDrop(
+            DeviceProfile dp, Rect insets, int height, int paddingTop, int paddingBottom) {
+        int cellHeight = height - paddingTop - paddingBottom;
+        int iconVisibleSize = Utilities.getIconVisibleSizePx(
+                dp.getWorkspaceProfile().getIconSizePx());
+        int iconBottom = paddingTop + cellHeight / 2 + iconVisibleSize / 2;
+        int qsbHeight = dp.getHotseatProfile().getQsbHeight();
+        int qsbBottomDefault = height - (dp.getHotseatProfile().getBarBottomSpacePx()
+                - dp.getHotseatProfile().getQsbShadowHeight());
+        int ring = getQsbRingPx();
+        int pad = Utilities.dpToPx(BACKGROUND_END_PADDING_DP);
+        int gap = (qsbBottomDefault - qsbHeight) + ring - iconBottom;
+        int currentQsbBottom = qsbBottomDefault - Math.max(0, gap - pad);
+        int desiredPillBottomMargin = Math.max(
+                pad, insets.bottom + Utilities.dpToPx(UNIFIED_CHIN_GAP_DP));
+        int targetQsbBottom = height - desiredPillBottomMargin + ring - pad;
+        int drop = Math.max(0, targetQsbBottom - currentQsbBottom);
+        return Math.min(drop, Math.max(0, paddingBottom - 1));
     }
 
     /**
