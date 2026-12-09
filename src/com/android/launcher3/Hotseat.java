@@ -120,6 +120,7 @@ public class Hotseat extends CellLayout implements Insettable {
     private final Rect mLastBlurBounds = new Rect();
     private float mLastCornerRadius = -1f;
     private int mLastBlurRadius = -1;
+    private int mLastBlurAlpha = -1;
     private final Rect mTempCellRect1 = new Rect();
     private final Rect mTempCellRect2 = new Rect();
     private final Rect mInsets = new Rect();
@@ -186,6 +187,7 @@ public class Hotseat extends CellLayout implements Insettable {
             protected void apply(float value) {
                 super.apply(value);
                 if (mShowHotseatBg) {
+                    updateBlurState();
                     invalidate();
                 }
             }
@@ -454,6 +456,7 @@ public class Hotseat extends CellLayout implements Insettable {
     public void onVisibilityAggregated(boolean isVisible) {
         super.onVisibilityAggregated(isVisible);
         if (isVisible) {
+            updateBlurState();
             postInvalidate();
         } else {
             hideHotseatBlur();
@@ -481,10 +484,12 @@ public class Hotseat extends CellLayout implements Insettable {
                 int blurAlpha = Math.round(255f * getEffectiveBlurAlpha());
                 if (blurAlpha <= 0) {
                     hideHotseatBlur();
-                } else {
+                } else if (mLastBlurAlpha != blurAlpha) {
                     mBackgroundBlurDrawable.setAlpha(blurAlpha);
+                    mLastBlurAlpha = blurAlpha;
                 }
             } else {
+                updateBlurState();
                 invalidate();
             }
         }
@@ -494,6 +499,7 @@ public class Hotseat extends CellLayout implements Insettable {
     public void onWindowFocusChanged(boolean hasWindowFocus) {
         super.onWindowFocusChanged(hasWindowFocus);
         if (hasWindowFocus) {
+            updateBlurState();
             postInvalidate();
         }
     }
@@ -578,10 +584,73 @@ public class Hotseat extends CellLayout implements Insettable {
                 && !isLauncherStateHidingBlur();
     }
 
+    /** Re-synchronizes dock blur state before PreDraw and schedules a redraw. */
+    public void refreshBlur() {
+        updateBlurState();
+        invalidate();
+    }
+
     private void updateBlurState() {
-        if (!canBlurHotseat()) {
-            hideHotseatBlur();
+        syncBlurDrawable();
+    }
+
+    private float computePillCornerRadius() {
+        float cornerRadius = Math.min(mPillRect.width(), mPillRect.height()) / 2f;
+        if (isUnifiedDock()) {
+            // Keep the corners concentric with the search box.
+            cornerRadius = Math.min(cornerRadius, mQsb.getHeight() / 2f - getQsbRingPx()
+                    + Utilities.dpToPx(BACKGROUND_END_PADDING_DP));
         }
+        return cornerRadius;
+    }
+
+    private boolean syncBlurDrawable() {
+        if (!canBlurHotseat() || mCountX <= 0 || mCountY <= 0
+                || mCellWidth <= 0 || mCellHeight <= 0 || !updatePillBounds()) {
+            hideHotseatBlur();
+            return false;
+        }
+        float iconAlpha = Utilities.boundToRange(getShortcutsAndWidgets().getAlpha(), 0f, 1f);
+        int blurAlpha = Math.round(255f * getEffectiveBlurAlpha());
+        if (Math.round(255f * iconAlpha) <= 0 || blurAlpha <= 0) {
+            hideHotseatBlur();
+            return false;
+        }
+        if (mBackgroundBlurDrawable == null && getViewRootImpl() != null) {
+            mBackgroundBlurDrawable = getViewRootImpl().createBackgroundBlurDrawable();
+            if (mBackgroundBlurDrawable != null) {
+                mBackgroundBlurDrawable.setCallback(this);
+                mLastBlurBounds.setEmpty();
+                mLastCornerRadius = -1f;
+                mLastBlurRadius = -1;
+                mLastBlurAlpha = -1;
+            }
+        }
+        if (mBackgroundBlurDrawable == null) {
+            return false;
+        }
+        float cornerRadius = computePillCornerRadius();
+        if (!mLastBlurBounds.equals(mPillRect)) {
+            mBackgroundBlurDrawable.setBounds(mPillRect);
+            mLastBlurBounds.set(mPillRect);
+        }
+        if (mLastCornerRadius != cornerRadius) {
+            mBackgroundBlurDrawable.setCornerRadius(cornerRadius);
+            mLastCornerRadius = cornerRadius;
+        }
+        if (mLastBlurRadius != mBlurDepth) {
+            mBackgroundBlurDrawable.setBlurRadius(mBlurDepth);
+            mLastBlurRadius = mBlurDepth;
+        }
+        if (mLastBlurAlpha != blurAlpha) {
+            mBackgroundBlurDrawable.setAlpha(blurAlpha);
+            mLastBlurAlpha = blurAlpha;
+        }
+        if (!mBackgroundBlurDrawable.isVisible()) {
+            // Register with BackgroundBlurDrawable.Aggregator before PreDraw snapshots the frame.
+            mBackgroundBlurDrawable.setVisible(true, false);
+        }
+        return true;
     }
 
     private void hideHotseatBlur() {
@@ -591,6 +660,7 @@ public class Hotseat extends CellLayout implements Insettable {
         if (mBackgroundBlurDrawable != null && mBackgroundBlurDrawable.isVisible()) {
             mBackgroundBlurDrawable.setVisible(false, false);
             mLastBlurBounds.setEmpty();
+            mLastBlurAlpha = -1;
         }
     }
 
@@ -612,41 +682,13 @@ public class Hotseat extends CellLayout implements Insettable {
             return;
         }
 
-        float cornerRadius = Math.min(mPillRect.width(), mPillRect.height()) / 2f;
-        if (isUnifiedDock()) {
-            // Keep the corners concentric with the search box.
-            cornerRadius = Math.min(cornerRadius, mQsb.getHeight() / 2f - getQsbRingPx()
-                    + Utilities.dpToPx(BACKGROUND_END_PADDING_DP));
-        }
-        int blurAlpha = Math.round(255f * getEffectiveBlurAlpha());
-        if (canvas.isHardwareAccelerated() && canBlurHotseat() && blurAlpha > 0) {
-            if (mBackgroundBlurDrawable == null && getViewRootImpl() != null) {
-                mBackgroundBlurDrawable = getViewRootImpl().createBackgroundBlurDrawable();
-                if (mBackgroundBlurDrawable != null) {
-                    mBackgroundBlurDrawable.setCallback(this);
-                }
-            }
-            if (mBackgroundBlurDrawable != null) {
-                if (!mLastBlurBounds.equals(mPillRect)) {
-                    mBackgroundBlurDrawable.setBounds(mPillRect);
-                    mLastBlurBounds.set(mPillRect);
-                }
-                if (mLastCornerRadius != cornerRadius) {
-                    mBackgroundBlurDrawable.setCornerRadius(cornerRadius);
-                    mLastCornerRadius = cornerRadius;
-                }
-                if (mLastBlurRadius != mBlurDepth) {
-                    mBackgroundBlurDrawable.setBlurRadius(mBlurDepth);
-                    mLastBlurRadius = mBlurDepth;
-                }
-                mBackgroundBlurDrawable.setAlpha(blurAlpha);
-                if (!mBackgroundBlurDrawable.isVisible()) {
-                    mBackgroundBlurDrawable.setVisible(true, false);
-                }
+        float cornerRadius = computePillCornerRadius();
+        if (canvas.isHardwareAccelerated()) {
+            if (syncBlurDrawable()) {
                 mBackgroundBlurDrawable.draw(canvas);
+            } else if (!isPreparingWorkspaceBlur()) {
+                hideHotseatBlur();
             }
-        } else if (canvas.isHardwareAccelerated() && !isPreparingWorkspaceBlur()) {
-            hideHotseatBlur();
         }
 
         if (mBackgroundTintDrawable.getCornerRadius() != cornerRadius) {

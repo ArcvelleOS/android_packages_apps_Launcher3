@@ -67,6 +67,7 @@ constructor(
     private val bounds = Rect()
     private var isRecordingWorkspaceBlur = false
     private var activeFolderRef: WeakReference<Folder>? = null
+    private var lastFolderCornerRadius = -1f
     private val folderBlurDrawable: BackgroundBlurDrawable? by lazy {
         if (!isBlurEnabled()) null
         else
@@ -118,11 +119,22 @@ constructor(
             isRecordingWorkspaceBlur = false
             folderIcon.folderName.visibility = folderNameVisibility
             folderIcon.setIconVisible(isIconVisible)
-            hotseat?.invalidate()
+            hotseat?.refreshBlur()
         }
     }
 
     override fun isPreparingWorkspaceBlur(): Boolean = isRecordingWorkspaceBlur
+
+    override fun updateFolderBlur(view: View, pathWrapper: PathWrapper?) {
+        if (!isBlurEnabled() || isRecordingWorkspaceBlur) {
+            return
+        }
+        val activeFolder = activeFolderRef?.get()
+        if (view is Folder && activeFolder != null && activeFolder !== view) {
+            return
+        }
+        syncFolderBlurDrawable(pathWrapper, view)
+    }
 
     override fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
         if (!isBlurEnabled() || isRecordingWorkspaceBlur) {
@@ -169,18 +181,34 @@ constructor(
         canvas.drawRenderNode(workspaceBlurRenderNode)
     }
 
-    private fun drawCrossWindowBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
-        val d = folderBlurDrawable ?: return
-
-        d.setVisible(true, false)
+    private fun syncFolderBlurDrawable(
+        pathWrapper: PathWrapper?,
+        view: View,
+    ): BackgroundBlurDrawable? {
+        val d = folderBlurDrawable ?: return null
+        val targetCornerRadius: Float
         if (pathWrapper != null) {
             pathWrapper.bounds.roundOut(bounds)
-            d.bounds = bounds
-            d.setCornerRadius(pathWrapper.cornerRadius)
+            targetCornerRadius = pathWrapper.cornerRadius
         } else {
-            d.setBounds(0, 0, view.width, view.height)
-            d.setCornerRadius(cornerRadius)
+            bounds.set(0, 0, view.width, view.height)
+            targetCornerRadius = cornerRadius
         }
+        if (!d.isVisible) {
+            d.setVisible(true, false)
+        }
+        if (d.bounds != bounds) {
+            d.bounds = bounds
+        }
+        if (lastFolderCornerRadius != targetCornerRadius) {
+            d.setCornerRadius(targetCornerRadius)
+            lastFolderCornerRadius = targetCornerRadius
+        }
+        return d
+    }
+
+    private fun drawCrossWindowBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {
+        val d = syncFolderBlurDrawable(pathWrapper, view) ?: return
         d.draw(canvas)
     }
 
@@ -194,8 +222,9 @@ constructor(
             workspaceBlurRenderNode.discardDisplayList()
         }
         folderBlurDrawable?.setVisible(false, false)
-        // Re-evaluate the dock blur once the folder backdrop is gone so it does not flicker.
-        (activityContext as? Launcher)?.getHotseat()?.invalidate()
+        lastFolderCornerRadius = -1f
+        // Synchronously restore/sync the dock blur before PreDraw once the folder backdrop is gone.
+        (activityContext as? Launcher)?.getHotseat()?.refreshBlur()
     }
 
     override fun isBlurEnabled(): Boolean = blurState.value

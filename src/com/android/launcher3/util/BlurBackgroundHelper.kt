@@ -36,6 +36,8 @@ constructor() {
 
     open fun isPreparingWorkspaceBlur() = false
 
+    open fun updateFolderBlur(view: View, pathWrapper: PathWrapper?) {}
+
     open fun drawFolderBlur(canvas: Canvas, pathWrapper: PathWrapper?, view: View) {}
 
     @JvmOverloads open fun folderCloseComplete(folder: Folder? = null) {}

@@ -1898,6 +1898,9 @@ public class Folder extends AbstractFloatingView implements ClipPathView, DragSo
     @Override
     public void setClipPath(PathWrapper clipPath) {
         mClipPath = clipPath;
+        if (clipPath != null) {
+            mBlurBackgroundHelper.updateFolderBlur(this, clipPath);
+        }
         invalidate();
     }
 

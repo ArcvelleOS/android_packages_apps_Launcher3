@@ -44,20 +44,35 @@ class FolderAnimationSpringBuilderManager(
     private val launcherDelegate: LauncherDelegate,
 ) : FolderAnimationCreator {
     override fun createAnimatorSet(isOpening: Boolean): AnimatorSet {
+        val launcher = launcherDelegate.launcher
+        val workspace = launcher?.workspace
+        val hotseat = launcher?.hotseat
+        val workspaceScaleProp = WORKSPACE_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER_ANIM)
+        val hotseatScaleProp = HOTSEAT_SCALE_PROPERTY_FACTORY.get(SCALE_INDEX_FOLDER_ANIM)
+        val prevWorkspaceScale = workspace?.let { workspaceScaleProp.get(it) } ?: 1f
+        val prevHotseatScale = hotseat?.let { hotseatScaleProp.get(it) } ?: 1f
+
         // Since we scale down workspace/hotseat when opening folder,
         // need to have initial values to find starting folder icon location
         resetLauncherScale(launcherDelegate)
         val folderAnimData: FolderAnimationData = folder.getAnimationData(isOpening)
         val clipRevealData: ClipRevealData = folder.getClipRevealData(shapeDelegate, folderAnimData)
         val iconAnimData: List<IconAnimationData> = folder.getIconAnimationDataList(folderAnimData)
-        return FolderSpringAnimatorSet.build(
-                folder = folder,
-                launcherDelegate = launcherDelegate,
-                folderAnimData = folderAnimData,
-                clipRevealData = clipRevealData,
-                iconAnimData = iconAnimData,
-            )
-            .animatorSet
+        val animatorSet =
+            FolderSpringAnimatorSet.build(
+                    folder = folder,
+                    launcherDelegate = launcherDelegate,
+                    folderAnimData = folderAnimData,
+                    clipRevealData = clipRevealData,
+                    iconAnimData = iconAnimData,
+                )
+                .animatorSet
+        if (!isOpening) {
+            // Keep the current scaled state intact until the closing spring ticks its first frame.
+            workspace?.let { workspaceScaleProp.set(it, prevWorkspaceScale) }
+            hotseat?.let { hotseatScaleProp.set(it, prevHotseatScale) }
+        }
+        return animatorSet
     }
 
     companion object {
